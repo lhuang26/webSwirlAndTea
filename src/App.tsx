@@ -36,6 +36,8 @@ interface Product {
   prodTypes: ProductType[]
 }
 
+const productsBySite = new Map<string, Product[]>()
+
 const navigation = [
   { label: 'Home', href: '#home' },
   { label: 'Menu', href: '#menu' },
@@ -524,12 +526,23 @@ function MenuPage({
 
 function App() {
   const [activeHash, setActiveHash] = useState(window.location.hash)
-  const [products, setProducts] = useState<Product[]>([])
-  const [productsLoading, setProductsLoading] = useState(true)
+  const [products, setProducts] = useState<Product[]>(
+    () => productsBySite.get(SITE_ID) ?? [],
+  )
+  const [productsLoading, setProductsLoading] = useState(
+    () => !productsBySite.has(SITE_ID),
+  )
   const [productsError, setProductsError] = useState('')
 
   useEffect(() => {
     let active = true
+    const cachedProducts = productsBySite.get(SITE_ID)
+
+    if (cachedProducts) {
+      return () => {
+        active = false
+      }
+    }
 
     fetch(`${API_BASE_URL}/api/sites/${encodeURIComponent(SITE_ID)}/products`)
       .then(async (response) => {
@@ -541,7 +554,10 @@ function App() {
         return (await response.json()) as Product[]
       })
       .then((loadedProducts) => {
-        if (active) setProducts(loadedProducts)
+        if (active) {
+          productsBySite.set(SITE_ID, loadedProducts)
+          setProducts(loadedProducts)
+        }
       })
       .catch((error: unknown) => {
         if (active) {
