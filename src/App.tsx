@@ -419,6 +419,57 @@ function VisitSection() {
   )
 }
 
+function ProductDetails({ product }: { product: Product }) {
+  const activeTypes = product.prodTypes.filter((type) => type.isActive)
+
+  return (
+    <>
+      <h2>{product.prodName}</h2>
+      {product.detail && <p className="menu-detail">{product.detail}</p>}
+      {activeTypes.length === 0 ? (
+        <p className="menu-empty">Menu items are not available for this category yet.</p>
+      ) : (
+        <div className="menu-type-list">
+          {activeTypes.map((type) => {
+            const items = type.prodTypeItems.filter((item) => item.isActive)
+
+            return (
+              <section className="menu-type" key={type.prodTypeID}>
+                <h3>{type.prodTypeName}</h3>
+                {items.length > 0 ? (
+                  <ul>
+                    {items.map((item) => {
+                      const siteItem = item.siteProdTypeItems.find(
+                        (entry) => entry.siteID === SITE_ID,
+                      )
+
+                      return (
+                        <li key={item.prodTypeItemID}>
+                          <span>{item.name}</span>
+                          {siteItem && (
+                            <span className="menu-price">
+                              {new Intl.NumberFormat('en-US', {
+                                style: 'currency',
+                                currency: 'USD',
+                              }).format(siteItem.price)}
+                            </span>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : (
+                  <p className="menu-empty">Items are not available yet.</p>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
 function MenuPage({
   products,
   loading,
@@ -472,52 +523,72 @@ function MenuPage({
               role="tabpanel"
               tabIndex={0}
             >
-              <h2>{selectedProduct.prodName}</h2>
-              {selectedProduct.detail && <p className="menu-detail">{selectedProduct.detail}</p>}
-              {selectedProduct.prodTypes.filter((type) => type.isActive).length === 0 ? (
-                <p className="menu-empty">Menu items are not available for this category yet.</p>
-              ) : (
-                <div className="menu-type-list">
-                  {selectedProduct.prodTypes
-                    .filter((type) => type.isActive)
-                    .map((type) => {
-                      const items = type.prodTypeItems.filter((item) => item.isActive)
-
-                      return (
-                        <section className="menu-type" key={type.prodTypeID}>
-                          <h3>{type.prodTypeName}</h3>
-                          {items.length > 0 ? (
-                            <ul>
-                              {items.map((item) => {
-                                const siteItem = item.siteProdTypeItems.find(
-                                  (entry) => entry.siteID === SITE_ID,
-                                )
-
-                                return (
-                                  <li key={item.prodTypeItemID}>
-                                    <span>{item.name}</span>
-                                    {siteItem && (
-                                      <span className="menu-price">
-                                        {new Intl.NumberFormat('en-US', {
-                                          style: 'currency',
-                                          currency: 'USD',
-                                        }).format(siteItem.price)}
-                                      </span>
-                                    )}
-                                  </li>
-                                )
-                              })}
-                            </ul>
-                          ) : (
-                            <p className="menu-empty">Items are not available yet.</p>
-                          )}
-                        </section>
-                      )
-                    })}
-                </div>
-              )}
+              <ProductDetails product={selectedProduct} />
             </section>
           </>
+        )}
+      </div>
+    </main>
+  )
+}
+
+function OnlineOrderPage({
+  products,
+  loading,
+  error,
+}: {
+  products: Product[]
+  loading: boolean
+  error: string
+}) {
+  const activeProducts = products.filter((product) => product.isActive)
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
+  const selectedProduct =
+    activeProducts.find((product) => product.prodID === selectedProductId) ??
+    activeProducts[0]
+  const featuredProducts: Product[] = []
+
+  return (
+    <main className="online-order-page" id="ordering">
+      <div className="online-order-content">
+        <h1>Order Online</h1>
+        {featuredProducts.length > 0 && (
+          <section className="featured-products" aria-label="Featured items">
+            {featuredProducts.map((product) => (
+              <article key={product.prodID}>{product.prodName}</article>
+            ))}
+          </section>
+        )}
+        {loading && <p role="status">Loading menu…</p>}
+        {error && <p className="menu-error" role="alert">{error}</p>}
+        {!loading && !error && activeProducts.length === 0 && (
+          <p className="menu-empty">Menu items are not available yet.</p>
+        )}
+        {activeProducts.length > 0 && (
+          <nav className="order-category-sticky" aria-label="Product categories">
+            <div className="order-categories">
+              {activeProducts.map((product) => (
+                <button
+                  aria-pressed={product.prodID === selectedProduct?.prodID}
+                  className={
+                    product.prodID === selectedProduct?.prodID
+                      ? 'order-category is-selected'
+                      : 'order-category'
+                  }
+                  key={product.prodID}
+                  onClick={() => setSelectedProductId(product.prodID)}
+                  type="button"
+                >
+                  {product.prodName}
+                </button>
+              ))}
+            </div>
+          </nav>
+        )}
+        {selectedProduct && (
+          <section className="menu-panel order-product-panel">
+            <ProductDetails product={selectedProduct} />
+          </section>
         )}
       </div>
     </main>
@@ -601,6 +672,12 @@ function App() {
           loading={productsLoading}
           error={productsError}
         />
+      ) : activeHash === '#ordering' ? (
+        <OnlineOrderPage
+          products={products}
+          loading={productsLoading}
+          error={productsError}
+        />
       ) : (
         <main>
           <Hero />
@@ -610,7 +687,7 @@ function App() {
         </main>
       )}
       <VisitSection />
-      {activeHash !== '#menu' && <InformationSections />}
+      {activeHash !== '#menu' && activeHash !== '#ordering' && <InformationSections />}
     </div>
   )
 }
